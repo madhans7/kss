@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sri Sapthagiri Stone Crusher</title>
+  <style>
+    body{font-family:Segoe UI, Arial; padding:20px; background:#f7fafc}
+    h1{color:#0f172a}
+    label{display:block; margin-top:8px}
+    input, select, textarea{width:100%; padding:6px; margin-top:4px}
+    table{width:100%; border-collapse:collapse; margin-top:8px}
+    th,td{border:1px solid #ddd; padding:6px}
+    .btn{padding:8px 12px; margin-top:10px}
+  </style>
+</head>
+<body>
+  <h1>Sri Sapthagiri Stone Crusher</h1>
+  <form id="invoiceForm" onsubmit="return false;">
+    <fieldset>
+      <legend>Company</legend>
+      <label>Company Name <input name="company_name" value="Sri Sapthagiri Stone Crusher"></label>
+      <label>GSTIN <input name="company_gstin" value="29EEZPK0201L1Z2"></label>
+      <label>Address <textarea name="company_address">PHANIYAPURA VILLAGE, POTHALKATTI POST, HARAPANAHALLI, VIJAYANAGARA DIST - 583125</textarea></label>
+      <label>Phone <input name="company_phone" value="9008527222"></label>
+      <label>Email <input name="company_email"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Customer</legend>
+      <label>Name <input name="customer_name" value="M/s. ABC Traders"></label>
+      <label>GSTIN <input name="customer_gstin" value="27AAACC1234D1Z5"></label>
+      <label>Address <textarea name="customer_address">Shop No. 4, Main Market, Pune</textarea></label>
+      <label>State <input name="customer_state" value="Maharashtra"></label>
+      <label>Place <input name="customer_place" value="Pune"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Invoice</legend>
+      <label>Invoice No <input name="invoice_no" value="INV-0001"></label>
+      <label>Invoice Date <input name="invoice_date" value=""></label>
+      <label>Due Date <input name="due_date" value=""></label>
+      <label>Tax Type
+        <select name="tax_type">
+          <option>CGST/SGST</option>
+          <option>IGST</option>
+        </select>
+      </label>
+      <label>Notes <textarea name="notes">Thank you for your business.</textarea></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Products</legend>
+      <table id="productsTable">
+        <thead><tr><th>Item</th><th>HSN</th><th>Qty</th><th>Rate</th><th>GST%</th><th>Unit</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <button class="btn" id="addRow">+ Add Product</button>
+    </fieldset>
+
+    <button class="btn" id="generate">Generate PDF</button>
+  </form>
+
+<script>
+function addRow(item='', hsn='250510', qty='1', rate='0', gst='18', unit='TON'){
+  const tbody = document.querySelector('#productsTable tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input name="item" value="${item}"></td>
+    <td><input name="hsn" value="${hsn}"></td>
+    <td><input name="qty" value="${qty}"></td>
+    <td><input name="rate" value="${rate}"></td>
+    <td><input name="gst" value="${gst}"></td>
+    <td><input name="unit" value="${unit}"></td>
+    <td><button type="button" class="remove">-</button></td>
+  `;
+  tbody.appendChild(tr);
+  tr.querySelector('.remove').onclick = ()=> tr.remove();
+}
+
+document.getElementById('addRow').addEventListener('click', function(e){ e.preventDefault(); addRow(); })
+
+addRow('Sample Item');
+
+async function submitForm(){
+  const form = document.getElementById('invoiceForm');
+  const formData = new FormData(form);
+  const data = {};
+  for(const [k,v] of formData.entries()){
+    if(['item','hsn','qty','rate','gst','unit'].includes(k)) continue;
+    data[k]=v;
+  }
+  // collect products
+  data.items = [];
+  document.querySelectorAll('#productsTable tbody tr').forEach(tr=>{
+    const vals = {};
+    ['item','hsn','qty','rate','gst','unit'].forEach((name,i)=>{
+      vals[name]=tr.querySelectorAll('input')[i].value;
+    });
+    if(vals.item.trim()){
+      data.items.push({
+        name: vals.item,
+        hsn: vals.hsn,
+        quantity: parseFloat(vals.qty)||0,
+        rate: parseFloat(vals.rate)||0,
+        gst: parseFloat(vals.gst)||0,
+        unit: vals.unit,
+        amount: (parseFloat(vals.qty)||0)*(parseFloat(vals.rate)||0)
+      });
+    }
+  });
+
+  const resp = await fetch('/generate', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)
+  });
+  if(!resp.ok) { alert('Error generating PDF'); return }
+  const blob = await resp.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (data.invoice_no||'invoice') + '.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+document.getElementById('generate').addEventListener('click', function(e){ e.preventDefault(); submitForm(); });
+</script>
+</body>
+</html>
